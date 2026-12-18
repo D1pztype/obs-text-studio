@@ -1,0 +1,236 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>OBS TEXT STUDIO</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Anton&family=Space+Grotesk:wght@300;400;500;700&family=Space+Mono:wght@400;700&display=swap"
+    rel="stylesheet"
+  />
+  <link rel="stylesheet" href="/app.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="topbar-status">
+        <span id="statusDot" class="status-dot" title="Status koneksi"></span>
+        <span id="statusLabel" class="mono-label">LIVE SYNC</span>
+      </div>
+      <nav class="top-tabs" aria-label="Navigasi utama">
+        <button class="top-tab active" data-tab="remote">KONTROL</button>
+        <button class="top-tab" data-tab="canvas">KANVAS</button>
+        <button class="top-tab" data-tab="style">GAYA</button>
+        <button class="top-tab" data-tab="setup">OBS &amp; HP</button>
+      </nav>
+      <a id="previewObsLink" class="btn btn-primary btn-mono-cta" href="/overlay" target="_blank" rel="noopener">PREVIEW OBS ↗</a>
+    </div>
+  </header>
+
+  <section class="masthead">
+    <div class="masthead-inner">
+      <div class="masthead-eyebrow">Real-Time Broadcast Overlay Controller</div>
+      <h1 class="masthead-wordmark">OBS TEXT STUDIO</h1>
+    </div>
+  </section>
+
+  <main class="main">
+    <!-- TAB 1: KONTROL (STORYSTREAM REMOTE) -->
+    <section id="tab-remote" class="tab-panel active">
+      <div class="action-strip">
+        <button id="btnAddCounter" class="btn btn-primary">+ TAMBAH ANGKA</button>
+        <button id="btnAddTimer" class="btn btn-violet-outline">+ TAMBAH TIMER</button>
+        <button id="btnAddText" class="btn btn-mint-outline">+ TAMBAH TEKS</button>
+      </div>
+      <div id="remoteList" class="story-stream"></div>
+    </section>
+
+    <!-- TAB 2: KANVAS DRAG & DROP -->
+    <section id="tab-canvas" class="tab-panel">
+      <div class="canvas-toolbar">
+        <div class="mono-label muted-meta">GESER TEKS / ANGKA / TIMER LANGSUNG DI KANVAS — SNAP OTOMATIS KE TENGAH</div>
+        <span id="canvasResBadge" class="pill-tag pill-mint">1920 × 1080</span>
+      </div>
+
+      <div id="canvasWrapper" class="canvas-wrapper">
+        <div id="canvasStage" class="canvas-stage">
+          <div id="snapV" class="snap-line-v"></div>
+          <div id="snapH" class="snap-line-h"></div>
+        </div>
+      </div>
+
+      <div id="nudgeBar" class="nudge-bar">
+        <div class="nudge-group">
+          <strong id="canvasSelectedName" class="canvas-sel-title">PILIH ITEM DI KANVAS</strong>
+          <span id="canvasCoords" class="mono-label muted-meta"></span>
+        </div>
+        <div class="nudge-group">
+          <button class="btn btn-secondary btn-sm" data-align="center-h">TENGAH ↔</button>
+          <button class="btn btn-secondary btn-sm" data-align="center-v">TENGAH ↕</button>
+          <button class="btn btn-secondary btn-sm" data-nudge="-10,0">◀</button>
+          <button class="btn btn-secondary btn-sm" data-nudge="0,-10">▲</button>
+          <button class="btn btn-secondary btn-sm" data-nudge="0,10">▼</button>
+          <button class="btn btn-secondary btn-sm" data-nudge="10,0">▶</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 3: GAYA / KOSTUMISASI -->
+    <section id="tab-style" class="tab-panel">
+      <div id="styleItemPills" class="item-pills"></div>
+      <div id="styleEditorContainer"></div>
+    </section>
+
+    <!-- TAB 4: OBS & HP (KONEKSI) -->
+    <section id="tab-setup" class="tab-panel">
+      <div class="setup-grid">
+        <div class="section-card card-feature">
+          <div class="section-kicker" style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
+            <span class="pill-tag pill-mint">00 // CLOUD &amp; KEAMANAN</span>
+            <span id="modeBadge" class="pill-tag pill-slate">SERVER LOKAL</span>
+          </div>
+          <h2 class="section-heading">Kode Room &amp; PIN Kontroler</h2>
+          <p class="body-compact" style="margin-bottom:10px;">
+            Gunakan Kode Room untuk memisahkan proyek OBS Anda. Di <strong>Mode Cloud (Firebase)</strong>, Anda bisa memasang PIN agar hanya Anda yang dapat mengubah teks/skor.
+          </p>
+          <div class="field">
+            <label>KODE ROOM AKTIF</label>
+            <div class="url-box" style="margin-top:0;">
+              <input id="roomIdInput" type="text" placeholder="contoh: studio-utama" />
+              <button id="btnSwitchRoom" class="btn btn-primary btn-sm">GANTI</button>
+            </div>
+          </div>
+          <div id="pinSection" class="field" style="margin-top:12px;">
+            <label>PIN KEAMANAN ROOM <span id="pinStatusLabel">NONAKTIF</span></label>
+            <div class="url-box" style="margin-top:0;">
+              <input id="pinSetInput" type="password" inputmode="numeric" placeholder="Kosongkan untuk hapus PIN" />
+              <button id="btnSavePin" class="btn btn-violet btn-sm">SIMPAN PIN</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="section-card card-feature">
+          <div class="section-kicker"><span class="pill-tag pill-mint">01 // OBS STUDIO</span></div>
+          <h2 class="section-heading">Hubungkan ke OBS Browser Source</h2>
+          <p class="body-compact">
+            Tambahkan source <strong>Browser</strong> di OBS Studio, lalu tempel URL lokal di bawah ini:
+          </p>
+          <div class="url-box">
+            <input id="obsUrlInput" type="text" readonly />
+            <button id="btnCopyObs" class="btn btn-primary btn-sm">SALIN</button>
+          </div>
+          <ul class="hint-list">
+            <li>Di OBS: <strong>Sources → + → Browser</strong>.</li>
+            <li>Isi <strong>URL</strong> dengan link di atas.</li>
+            <li>Atur <strong>Width</strong> &amp; <strong>Height</strong> sesuai kanvas (<span id="obsResHint">1920 × 1080</span>).</li>
+            <li>Background otomatis <strong>transparan</strong>.</li>
+          </ul>
+        </div>
+
+        <div class="section-card card-violet">
+          <div class="section-kicker"><span class="pill-tag pill-white">02 // REMOTE HP</span></div>
+          <h2 class="section-heading">Kontrol dari HP (Satu Wi-Fi)</h2>
+          <p class="body-compact" style="color:#ffffff;">
+            Scan QR Code di bawah pakai kamera HP, atau buka alamat ini di browser HP Anda:
+          </p>
+          <div class="url-box">
+            <input id="mobileUrlInput" type="text" readonly />
+            <button id="btnCopyMobile" class="btn btn-primary btn-sm">SALIN</button>
+          </div>
+          <div id="qrBox" class="qr-container"></div>
+          <p class="mono-label" style="color:#ffffff; margin-top:12px;">
+            TIPS: IZINKAN WINDOWS FIREWALL (PRIVATE NETWORK) JIKA HP BELUM BISA TERHUBUNG.
+          </p>
+        </div>
+
+        <div class="section-card">
+          <div class="section-kicker"><span class="pill-tag pill-slate">03 // RESOLUSI</span></div>
+          <h2 class="section-heading">Ukuran Kanvas Overlay</h2>
+          <div class="form-grid">
+            <button class="btn btn-secondary" data-canvas-preset="1920,1080">1920 × 1080 (FULL HD)</button>
+            <button class="btn btn-secondary" data-canvas-preset="1280,720">1280 × 720 (HD)</button>
+            <button class="btn btn-secondary" data-canvas-preset="1080,1920">1080 × 1920 (PORTRAIT)</button>
+          </div>
+        </div>
+
+        <div class="section-card">
+          <div class="section-kicker"><span class="pill-tag pill-slate">04 // AUDIO SFX</span></div>
+          <h2 class="section-heading">Efek Suara (Sound Effects)</h2>
+          <div class="toggle-row">
+            <span>Aktifkan Efek Suara di OBS</span>
+            <label class="switch">
+              <input type="checkbox" id="audioEnabledToggle" checked />
+              <span class="slider"></span>
+            </label>
+          </div>
+          <div class="toggle-row">
+            <span>Bunyikan juga di HP / PC Kontroler</span>
+            <label class="switch">
+              <input type="checkbox" id="audioControllerToggle" />
+              <span class="slider"></span>
+            </label>
+          </div>
+          <div class="field" style="margin-top:10px;">
+            <label>VOLUME SUARA <span id="audioVolumeLabel">80%</span></label>
+            <input type="range" id="audioVolumeRange" min="0" max="100" value="80" />
+          </div>
+          <div class="sfx-test-row">
+            <button class="btn btn-secondary btn-sm" data-test-sfx="coin">TES COIN</button>
+            <button class="btn btn-secondary btn-sm" data-test-sfx="pop">TES POP</button>
+            <button class="btn btn-secondary btn-sm" data-test-sfx="arcade">TES ARCADE</button>
+            <button class="btn btn-secondary btn-sm" data-test-sfx="alarm">TES ALARM</button>
+          </div>
+          <p class="body-compact" style="margin-top:10px;">
+            Tips OBS: Centang <strong>Control audio via OBS</strong> pada properti Browser Source agar volume bisa diatur dari Audio Mixer OBS.
+          </p>
+        </div>
+
+        <div class="section-card" style="grid-column: 1 / -1;">
+          <div class="section-kicker"><span class="pill-tag pill-slate">05 // SOURCE TERPISAH</span></div>
+          <h2 class="section-heading">Link Per-Item (Opsional)</h2>
+          <p class="body-compact" style="margin-bottom:12px;">
+            Ingin memasukkan tiap teks, angka, atau timer sebagai Browser Source terpisah di OBS? Salin link masing-masing:
+          </p>
+          <div id="perItemUrls" class="per-item-grid"></div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Mobile Bottom Navigation -->
+  <nav class="bottom-nav" aria-label="Navigasi mobile">
+    <button class="nav-btn active" data-tab="remote">KONTROL</button>
+    <button class="nav-btn" data-tab="canvas">KANVAS</button>
+    <button class="nav-btn" data-tab="style">GAYA</button>
+    <button class="nav-btn" data-tab="setup">OBS &amp; HP</button>
+  </nav>
+
+  <div id="toast" class="toast"></div>
+
+  <!-- PIN Lock Modal (Cloud Mode) -->
+  <div id="pinLockModal" class="pin-modal" style="display:none;">
+    <div class="pin-modal-card">
+      <div class="section-kicker"><span class="pill-tag pill-violet">ROOM TERKUNCI</span></div>
+      <h2 class="section-heading">Masukkan PIN Room</h2>
+      <p class="body-compact" style="margin-bottom:14px;">
+        Room <strong id="pinModalRoomName"></strong> dilindungi PIN. Overlay OBS tetap tampil tanpa perlu PIN.
+      </p>
+      <div class="field">
+        <input id="pinUnlockInput" type="password" inputmode="numeric" placeholder="Masukkan PIN..." />
+      </div>
+      <div id="pinErrorMsg" class="mono-label" style="color:#ff5577; margin-top:8px; display:none;">PIN SALAH!</div>
+      <button id="btnUnlockPin" class="btn btn-primary" style="width:100%; margin-top:14px;">BUKA KUNCI</button>
+    </div>
+  </div>
+
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-database-compat.js"></script>
+  <script src="/config.js"></script>
+  <script src="/shared.js"></script>
+  <script src="/store.js"></script>
+  <script src="/qrcode.js"></script>
+  <script src="/app.js"></script>
+</body>
+</html>

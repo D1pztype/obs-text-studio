@@ -1,0 +1,16 @@
+{
+  "rules": {
+    "rooms": {
+      "$roomId": {
+        ".read": true,
+        ".write": true,
+        "state": {
+          ".validate": "newData.hasChildren(['canvas', 'items'])"
+        },
+        "pinHash": {
+          ".validate": "newData.isString() || !newData.exists()"
+        }
+      }
+    }
+  }
+}

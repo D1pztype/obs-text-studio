@@ -1,0 +1,277 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>OBS Text & Counter Overlay</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: transparent !important;
+      user-select: none;
+    }
+    #stage-wrap {
+      width: 100vw;
+      height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+      background: transparent;
+    }
+    #stage {
+      position: relative;
+      transform-origin: center center;
+      overflow: hidden;
+      background: transparent;
+    }
+    .obs-item {
+      position: absolute;
+      white-space: pre;
+      transition: opacity 0.25s ease, transform 0.12s ease-out;
+      will-change: transform, opacity;
+    }
+    .obs-item.is-hidden {
+      opacity: 0 !important;
+      pointer-events: none;
+    }
+    .obs-box {
+      display: inline-block;
+      transition: background 0.2s ease, padding 0.2s ease, border-radius 0.2s ease;
+    }
+    .obs-text-stack {
+      position: relative;
+      display: inline-grid;
+      place-items: center;
+    }
+    .obs-text-stroke,
+    .obs-text-fill {
+      grid-area: 1 / 1;
+      white-space: pre-wrap;
+    }
+    .obs-text-stroke {
+      z-index: 1;
+    }
+    .obs-text-fill {
+      z-index: 2;
+    }
+
+    /* Single-item mode centers the chosen item */
+    body.single-mode #stage {
+      width: 100vw !important;
+      height: 100vh !important;
+      transform: none !important;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    body.single-mode .obs-item {
+      position: relative;
+      left: auto !important;
+      top: auto !important;
+      transform: none !important;
+    }
+
+    /* Number change animations */
+    @keyframes obsPop {
+      0% { transform: scale(1); }
+      35% { transform: scale(1.24); }
+      100% { transform: scale(1); }
+    }
+    @keyframes obsBounce {
+      0% { transform: translateY(0) scale(1); }
+      30% { transform: translateY(-20px) scale(1.12); }
+      55% { transform: translateY(4px) scale(0.96); }
+      80% { transform: translateY(-6px) scale(1.03); }
+      100% { transform: translateY(0) scale(1); }
+    }
+    @keyframes obsSlideUp {
+      0% { transform: translateY(22px); opacity: 0.2; }
+      100% { transform: translateY(0); opacity: 1; }
+    }
+    @keyframes obsSlideDown {
+      0% { transform: translateY(-22px); opacity: 0.2; }
+      100% { transform: translateY(0); opacity: 1; }
+    }
+    @keyframes obsShake {
+      0%, 100% { transform: translateX(0); }
+      20% { transform: translateX(-10px) rotate(-2deg); }
+      40% { transform: translateX(10px) rotate(2deg); }
+      60% { transform: translateX(-6px) rotate(-1deg); }
+      80% { transform: translateX(6px) rotate(1deg); }
+    }
+    @keyframes obsFlip {
+      0% { transform: perspective(500px) rotateX(85deg); opacity: 0.2; }
+      65% { transform: perspective(500px) rotateX(-12deg); opacity: 1; }
+      100% { transform: perspective(500px) rotateX(0deg); opacity: 1; }
+    }
+    @keyframes obsGlowPulse {
+      0% { filter: brightness(1); transform: scale(1); }
+      40% { filter: brightness(1.65); transform: scale(1.1); }
+      100% { filter: brightness(1); transform: scale(1); }
+    }
+
+    .anim-pop { animation: obsPop 0.34s cubic-bezier(0.22, 1, 0.36, 1); }
+    .anim-bounce { animation: obsBounce 0.48s cubic-bezier(0.22, 1, 0.36, 1); }
+    .anim-slide-up { animation: obsSlideUp 0.28s ease-out; }
+    .anim-slide-down { animation: obsSlideDown 0.28s ease-out; }
+    .anim-shake { animation: obsShake 0.36s ease-in-out; }
+    .anim-flip { animation: obsFlip 0.42s ease-out; }
+    .anim-glow-pulse { animation: obsGlowPulse 0.4s ease-out; }
+  </style>
+</head>
+<body>
+  <div id="stage-wrap">
+    <div id="stage"></div>
+  </div>
+
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-database-compat.js"></script>
+  <script src="/config.js"></script>
+  <script src="/shared.js"></script>
+  <script src="/store.js"></script>
+  <script>
+    const stage = document.getElementById('stage');
+    const urlParams = new URLSearchParams(window.location.search);
+    const pathParts = window.location.pathname.split('/').filter(Boolean);
+    const pathItemId =
+      pathParts.length >= 2 && pathParts[0] === 'overlay'
+        ? decodeURIComponent(pathParts[1])
+        : null;
+    const singleItemId = urlParams.get('item') || pathItemId || null;
+
+    if (singleItemId) {
+      document.body.classList.add('single-mode');
+    }
+
+    let currentState = null;
+    let currentCanvas = { width: 1920, height: 1080 };
+    let clockOffset = 0;
+    const lastTriggers = new Map();
+    const timerFinishedPlayed = new Map();
+    const domMap = new Map();
+
+    // Unlock Web Audio if clicked in preview
+    window.addEventListener('pointerdown', () => {
+      ObsShared.playSound('none', 0);
+    }, { once: true });
+
+    function fitStage() {
+      if (singleItemId) return;
+      stage.style.width = `${currentCanvas.width}px`;
+      stage.style.height = `${currentCanvas.height}px`;
+      const scaleX = window.innerWidth / currentCanvas.width;
+      const scaleY = window.innerHeight / currentCanvas.height;
+      const scale = Math.min(scaleX, scaleY);
+      stage.style.transform = `scale(${scale})`;
+    }
+
+    window.addEventListener('resize', fitStage);
+
+    function renderState(state, meta, offset) {
+      if (!state) return;
+      currentState = state;
+      if (typeof offset === 'number') {
+        clockOffset = offset;
+      }
+      if (state.canvas) {
+        currentCanvas = state.canvas;
+        fitStage();
+      }
+
+      const items = singleItemId
+        ? state.items.filter((it) => it.id === singleItemId)
+        : state.items;
+
+      const activeIds = new Set(items.map((it) => it.id));
+
+      // Remove deleted items
+      for (const [id, node] of domMap.entries()) {
+        if (!activeIds.has(id)) {
+          node.remove();
+          domMap.delete(id);
+          lastTriggers.delete(id);
+          timerFinishedPlayed.delete(id);
+        }
+      }
+
+      const audioCfg = state.audio || { enabled: true, volume: 80 };
+
+      // Create or update items
+      for (const item of items) {
+        let el = domMap.get(item.id);
+        if (!el) {
+          el = document.createElement('div');
+          el.className = 'obs-item';
+          stage.appendChild(el);
+          domMap.set(item.id, el);
+        }
+        ObsShared.renderItemElement(el, item, {
+          skipPosition: Boolean(singleItemId),
+          clockOffset,
+        });
+
+        // Reset finish alarm flag when timer is reset or has remaining time > 0
+        if (item.type === 'timer' && ObsShared.getTimerMs(item, clockOffset) > 0) {
+          timerFinishedPlayed.set(item.id, false);
+        }
+
+        // Trigger number change animation + sound effect if lastTrigger advanced
+        if (item.type === 'counter' && item.lastTrigger) {
+          const prev = lastTriggers.get(item.id);
+          if (prev !== undefined && item.lastTrigger > prev) {
+            const dir = item.lastDirection || 'up';
+            ObsShared.triggerAnimation(el, item.animation || 'pop', dir);
+            if (audioCfg.enabled) {
+              const sfx = dir === 'down' ? item.soundDown : item.soundUp;
+              ObsShared.playSound(sfx, audioCfg.volume ?? 80);
+            }
+          }
+          lastTriggers.set(item.id, item.lastTrigger);
+        }
+      }
+    }
+
+    // Live 100ms timer tick loop
+    setInterval(() => {
+      if (!currentState || !Array.isArray(currentState.items)) return;
+      const audioCfg = currentState.audio || { enabled: true, volume: 80 };
+      for (const item of currentState.items) {
+        if (item.type !== 'timer' || !item.running) continue;
+        const el = domMap.get(item.id);
+        if (!el) continue;
+
+        const txt = ObsShared.formatTimerValue(item, clockOffset);
+        const strokeSpan = el.querySelector('.obs-text-stroke');
+        const fillSpan = el.querySelector('.obs-text-fill');
+        if (strokeSpan && strokeSpan.textContent !== txt) strokeSpan.textContent = txt;
+        if (fillSpan && fillSpan.textContent !== txt) fillSpan.textContent = txt;
+
+        if (item.mode === 'countdown' && ObsShared.getTimerMs(item, clockOffset) <= 0) {
+          if (!timerFinishedPlayed.get(item.id)) {
+            timerFinishedPlayed.set(item.id, true);
+            ObsShared.triggerAnimation(el, 'glow-pulse', 'up');
+            if (audioCfg.enabled) {
+              ObsShared.playSound(item.soundOnFinish || 'alarm', audioCfg.volume ?? 80);
+            }
+          }
+        }
+      }
+    }, 100);
+
+    // Connect via ObsStore (Firebase Cloud or Local SSE automatically)
+    ObsStore.init({
+      isOverlay: true,
+      roomId: urlParams.get('room') || undefined,
+      onState: (st, meta, offset) => renderState(st, meta, offset),
+    });
+  </script>
+</body>
+</html>

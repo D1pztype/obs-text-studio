@@ -1,0 +1,7 @@
+{
+  "outputDirectory": "public",
+  "rewrites": [
+    { "source": "/overlay", "destination": "/overlay.html" },
+    { "source": "/control", "destination": "/index.html" }
+  ]
+}
